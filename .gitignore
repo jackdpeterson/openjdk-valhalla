@@ -32,3 +32,17 @@ test/benchmarks/**/target
 /src/hotspot/cmake-build-debug/
 /src/hotspot/.cache/
 /src/hotspot/.idea/
+
+# IDE files
+.kiro/
+src/utils/IdealGraphVisualizer/**/.classpath
+src/utils/IdealGraphVisualizer/**/.factorypath
+src/utils/IdealGraphVisualizer/**/.project
+src/utils/IdealGraphVisualizer/**/.settings/
+src/utils/LogCompilation/.classpath
+src/utils/LogCompilation/.project
+src/utils/LogCompilation/.settings/
+test/benchmarks/micros-javac/.classpath
+test/benchmarks/micros-javac/.factorypath
+test/benchmarks/micros-javac/.project
+test/benchmarks/micros-javac/.settings/
