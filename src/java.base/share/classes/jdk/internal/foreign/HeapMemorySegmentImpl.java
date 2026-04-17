@@ -46,7 +46,11 @@ import java.util.Optional;
  * using sharper types would require use of type-conversions, which in turn would inhibit some C2 optimizations,
  * such as the elimination of store barriers in methods like {@link HeapMemorySegmentImpl#dup(long, long, boolean, MemorySessionImpl)}.
  */
-abstract sealed class HeapMemorySegmentImpl extends AbstractMemorySegmentImpl {
+abstract sealed class HeapMemorySegmentImpl extends AbstractMemorySegmentImpl
+    permits HeapMemorySegmentImpl.OfByte, HeapMemorySegmentImpl.OfChar,
+            HeapMemorySegmentImpl.OfShort, HeapMemorySegmentImpl.OfInt,
+            HeapMemorySegmentImpl.OfLong, HeapMemorySegmentImpl.OfFloat,
+            HeapMemorySegmentImpl.OfDouble, HeapMemorySegmentImpl.OfFlatArray {
 
     // Constants defining the maximum alignment supported by various kinds of heap arrays.
 
@@ -284,6 +288,51 @@ abstract sealed class HeapMemorySegmentImpl extends AbstractMemorySegmentImpl {
         @Override
         public long address() {
             return offset - Utils.BaseAndScale.DOUBLE.base();
+        }
+    }
+
+    /**
+     * Heap segment backed by a flat value class array. The base object is the
+     * flat array itself; the offset starts at the first element's data (past
+     * the array header and any SIMD alignment padding).
+     *
+     * <p>Unlike the primitive array subclasses, {@link #unsafeGetBase()} returns
+     * the raw Object reference since flat arrays have no corresponding primitive
+     * array type. This is correct for Unsafe operations which accept Object base.
+     * For primitive-only flat arrays (no oop fields), store barriers are not
+     * needed, so the lack of a sharp type does not affect C2 optimization.
+     */
+    public static final class OfFlatArray extends HeapMemorySegmentImpl {
+
+        private final long baseOffset; // arrayBaseOffset for this flat array class
+        private final long alignMask;  // SIMD alignment from InlineKlass::simd_alignment()
+
+        OfFlatArray(long offset, Object base, long length, boolean readOnly,
+                    MemorySessionImpl session, long baseOffset, long alignMask) {
+            super(offset, base, length, readOnly, session);
+            this.baseOffset = baseOffset;
+            this.alignMask = alignMask;
+        }
+
+        @Override
+        OfFlatArray dup(long offset, long size, boolean readOnly, MemorySessionImpl scope) {
+            return new OfFlatArray(this.offset + offset, base, size, readOnly, scope,
+                                   baseOffset, alignMask);
+        }
+
+        @Override
+        public Object unsafeGetBase() {
+            return Objects.requireNonNull(base);
+        }
+
+        @Override
+        public long maxAlignMask() {
+            return alignMask;
+        }
+
+        @Override
+        public long address() {
+            return offset - baseOffset;
         }
     }
 

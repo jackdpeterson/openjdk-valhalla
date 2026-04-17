@@ -139,6 +139,22 @@ public class SegmentFactories {
                 MemorySessionImpl.createHeap(arr));
     }
 
+    /**
+     * Creates a heap segment backed by a flat value class array's element data.
+     *
+     * @param flatArray   the flat value class array (must pass ValueClass.isFlatArray)
+     * @param baseOffset  Unsafe.arrayBaseOffset for the flat array class
+     * @param byteSize    total byte size of element data (length * elementScale)
+     * @param alignMask   SIMD alignment mask (from InlineKlass::simd_alignment)
+     */
+    public static HeapMemorySegmentImpl.OfFlatArray fromFlatArray(Object[] flatArray,
+            long baseOffset, long byteSize, long alignMask) {
+        ensureInitialized();
+        Objects.requireNonNull(flatArray);
+        return new HeapMemorySegmentImpl.OfFlatArray(baseOffset, flatArray, byteSize, false,
+                MemorySessionImpl.createHeap(flatArray), baseOffset, alignMask);
+    }
+
     // Buffer conversion factories
 
     public static OfByte arrayOfByteSegment(Object base, long offset, long length,

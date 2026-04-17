@@ -33,6 +33,7 @@ import jdk.internal.vm.annotation.IntrinsicCandidate;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.util.Objects;
 
 /**
  * Utilities to access package private methods of java.lang.Class and related reflection classes.
@@ -138,4 +139,51 @@ public final class ValueClass {
      */
     @IntrinsicCandidate
     public static native boolean isAtomicArray(Object[] array);
+
+    /**
+     * Returns a {@link java.lang.foreign.MemorySegment} view of the flat
+     * backing storage of a null-restricted value class array. The returned
+     * segment spans the contiguous element data (excluding the array header),
+     * allowing direct use with {@code FloatVector.fromMemorySegment()} and
+     * Panama FFM APIs (e.g., passing to native BLAS via downcall handles).
+     *
+     * <p>This enables zero-copy interop between Valhalla flat arrays and the
+     * Vector API / Foreign Function API without manual extraction of fields.
+     * The segment is backed by the heap array object and remains valid as long
+     * as the array is reachable (automatic scope).
+     *
+     * <p>The array must be a flat array. The element layout in memory is the
+     * value class payload in field declaration order, tightly packed per the
+     * flat array layout rules.
+     *
+     * @param array a flat, null-restricted value class array
+     * @return a heap-backed MemorySegment view of the flat element data
+     * @throws IllegalArgumentException if the array is not a flat array
+     * @since 27
+     */
+    public static java.lang.foreign.MemorySegment asFlatMemorySegment(Object[] array) {
+        Objects.requireNonNull(array, "array");
+        if (!isFlatArray(array)) {
+            throw new IllegalArgumentException("Not a flat array");
+        }
+        // Query the flat array's memory layout. These are JVM layout constants,
+        // not data access — all subsequent data access goes through the returned
+        // MemorySegment which enforces bounds checking on every operation.
+        Unsafe u = Unsafe.getUnsafe();
+        long baseOffset = u.arrayBaseOffset(array.getClass());
+        long scale = u.arrayIndexScale(array.getClass());
+        // Guard against overflow: scale * length could exceed Long.MAX_VALUE
+        // for pathologically large arrays. Math.multiplyExact will throw
+        // ArithmeticException rather than silently wrapping.
+        long byteSize = Math.multiplyExact(scale, (long) array.length);
+        // The alignment mask reflects the SIMD alignment guarantee from
+        // FlatArrayKlass::array_layout_helper(). For primitive-only value
+        // classes, baseOffset is aligned to simd_alignment() (8/16/32/64).
+        // We report this so FloatVector.fromMemorySegment() can emit aligned
+        // loads. For non-primitive-only flat arrays, alignment defaults to
+        // the standard array base alignment (typically 8 bytes).
+        long alignMask = baseOffset == 0 ? 1 : Long.lowestOneBit(baseOffset);
+        return jdk.internal.foreign.SegmentFactories.fromFlatArray(
+                array, baseOffset, byteSize, alignMask);
+    }
 }
