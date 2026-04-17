@@ -166,22 +166,18 @@ public final class ValueClass {
         if (!isFlatArray(array)) {
             throw new IllegalArgumentException("Not a flat array");
         }
-        // Query the flat array's memory layout. These are JVM layout constants,
-        // not data access — all subsequent data access goes through the returned
-        // MemorySegment which enforces bounds checking on every operation.
+        // Use the instance-based Unsafe methods which work with flat arrays.
+        // The class-based arrayBaseOffset(Class) throws for value class arrays
+        // because a value class can have multiple flat layouts. The instance-based
+        // version resolves the actual layout from the array's FlatArrayKlass.
         Unsafe u = Unsafe.getUnsafe();
-        long baseOffset = u.arrayBaseOffset(array.getClass());
-        long scale = u.arrayIndexScale(array.getClass());
+        long baseOffset = u.arrayInstanceBaseOffset(array);
+        int scale = u.arrayInstanceIndexScale(array);
         // Guard against overflow: scale * length could exceed Long.MAX_VALUE
-        // for pathologically large arrays. Math.multiplyExact will throw
-        // ArithmeticException rather than silently wrapping.
-        long byteSize = Math.multiplyExact(scale, (long) array.length);
+        long byteSize = Math.multiplyExact((long) scale, (long) array.length);
         // The alignment mask reflects the SIMD alignment guarantee from
         // FlatArrayKlass::array_layout_helper(). For primitive-only value
         // classes, baseOffset is aligned to simd_alignment() (8/16/32/64).
-        // We report this so FloatVector.fromMemorySegment() can emit aligned
-        // loads. For non-primitive-only flat arrays, alignment defaults to
-        // the standard array base alignment (typically 8 bytes).
         long alignMask = baseOffset == 0 ? 1 : Long.lowestOneBit(baseOffset);
         return jdk.internal.foreign.SegmentFactories.fromFlatArray(
                 array, baseOffset, byteSize, alignMask);

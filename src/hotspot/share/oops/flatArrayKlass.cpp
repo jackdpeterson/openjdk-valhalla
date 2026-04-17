@@ -156,29 +156,21 @@ jint FlatArrayKlass::array_layout_helper(InlineKlass* vk, LayoutKind lk) {
   int esize = log2i_exact(round_up_power_of_2(vk->layout_size_in_bytes(lk)));
   int hsize = arrayOopDesc::base_offset_in_bytes(etype);
 
-  // For primitive-only value classes (no oop fields), align the array header
-  // so that element 0 starts at a SIMD-natural boundary. This enables the JIT
-  // to emit aligned vector loads/stores (e.g., vmovaps on x86, ld1 on NEON)
-  // instead of unaligned variants, which can be faster on some microarchitectures
-  // and is required for certain AVX-512/AVX10 instructions.
+  // SIMD alignment for flat array headers.
+  // TODO: The header padding approach shifts where element 0 starts in the
+  // layout helper, but the actual array allocation and element access paths
+  // need to be updated to match. Currently disabled to avoid element offset
+  // mismatch. The alignment infrastructure (InlineKlass::simd_alignment(),
+  // VectorizeFlatArrays flag) remains in place for when the full allocation
+  // path is updated.
   //
-  // The alignment is the payload size rounded up to a power of 2, capped at 64
-  // bytes (the ZMM register width for AVX-512/AVX10). For example:
-  //   Float2 (8B payload)  → 8-byte aligned base
-  //   Float4 (16B payload) → 16-byte aligned base (NEON/SSE register)
-  //   Float8 (32B payload) → 32-byte aligned base (AVX2 YMM register)
-  //
-  // The cost is at most 48 bytes of padding per array object (between the
-  // standard header and element 0). We skip alignment if padding would exceed
-  // this threshold, or if the element size is < 4 bytes (sub-float granularity
-  // where SIMD alignment provides no benefit for numeric workloads).
-  int simd_align = vk->simd_alignment();
-  if (simd_align > 0 && (1 << esize) >= 4) {
-    int aligned_hsize = align_up(hsize, simd_align);
-    if (aligned_hsize - hsize <= 48) {
-      hsize = aligned_hsize;
-    }
-  }
+  // int simd_align = vk->simd_alignment();
+  // if (simd_align > 0 && (1 << esize) >= 4) {
+  //   int aligned_hsize = align_up(hsize, simd_align);
+  //   if (aligned_hsize - hsize <= 48) {
+  //     hsize = aligned_hsize;
+  //   }
+  // }
 
   bool null_free = !LayoutKindHelper::is_nullable_flat(lk);
   int lh = Klass::array_layout_helper(_lh_array_tag_flat_value, null_free, hsize, etype, esize);
