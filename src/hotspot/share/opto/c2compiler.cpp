@@ -774,6 +774,7 @@ bool C2Compiler::is_intrinsic_supported(vmIntrinsics::ID id) {
   case vmIntrinsics::_isFlatArray:
   case vmIntrinsics::_isNullRestrictedArray:
   case vmIntrinsics::_isAtomicArray:
+  case vmIntrinsics::_valueArrayZip:
   case vmIntrinsics::_getLength:
   case vmIntrinsics::_copyOf:
   case vmIntrinsics::_copyOfRange:

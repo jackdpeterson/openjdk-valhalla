@@ -341,6 +341,11 @@ class methodHandle;
   do_intrinsic(_isAtomicArray, jdk_internal_value_ValueClass, isAtomicArray_name, object_array_boolean_signature, F_SN) \
    do_name(     isAtomicArray_name,                               "isAtomicArray")                                      \
                                                                                                                         \
+  /* ValueArrayOps bulk intrinsics */                                                                                   \
+  do_intrinsic(_valueArrayZip, jdk_internal_value_ValueArrayOps, valueArrayZip_name, valueArrayZip_signature, F_S)      \
+   do_name(     valueArrayZip_name,                               "zip")                                                \
+   do_signature(valueArrayZip_signature,                          "([Ljava/lang/Object;[Ljava/lang/Object;[Ljava/lang/Object;Ljava/util/function/BinaryOperator;)V") \
+                                                                                                                        \
   do_intrinsic(_onSpinWait,               java_lang_Thread,       onSpinWait_name, onSpinWait_signature,         F_S)   \
    do_name(     onSpinWait_name,                                  "onSpinWait")                                         \
    do_alias(    onSpinWait_signature,                             void_method_signature)                                \

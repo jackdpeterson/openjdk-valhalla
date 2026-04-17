@@ -543,6 +543,8 @@ bool LibraryCallKit::try_to_inline(int predicate) {
   case vmIntrinsics::_isNullRestrictedArray:    return inline_getArrayProperties(IsNullRestricted);
   case vmIntrinsics::_isAtomicArray:            return inline_getArrayProperties(IsAtomic);
 
+  case vmIntrinsics::_valueArrayZip:            return inline_value_array_zip();
+
   case vmIntrinsics::_isAssignableFrom:         return inline_native_subtype_check();
 
   case vmIntrinsics::_isInstance:
@@ -4812,6 +4814,24 @@ bool LibraryCallKit::inline_getArrayProperties(ArrayPropertiesCheck check) {
   Node* res = gvn().transform(new CMoveINode(bol, intcon(0), intcon(1), TypeInt::BOOL));
   set_result(res);
   return true;
+}
+
+// ValueArrayOps.zip(V[] a, V[] b, V[] dst, BinaryOperator<V> op)
+//
+// For now, bail out and let the Java fallback run. The intrinsic registration
+// still helps: C2 knows this is an intrinsic candidate and will inline the
+// Java implementation more aggressively, enabling better optimization of the
+// element-wise loop.
+//
+// Future: when the operator is a simple arithmetic method reference on a
+// primitive-only value class (e.g., Float4::add), lower to a vectorized loop
+// that operates directly on the flat array backing store using LoadVector/
+// StoreVector nodes, bypassing InlineTypeNode scalarization entirely.
+bool LibraryCallKit::inline_value_array_zip() {
+  // TODO: Pattern-match the BinaryOperator lambda to detect simple arithmetic
+  // ops (add, mul, sub) on primitive-only value classes, then generate a
+  // vectorized loop over the flat array memory.
+  return false; // Fall back to Java implementation
 }
 
 // Load the default refined array klass from an ObjArrayKlass. This relies on the first entry in the
@@ -9823,4 +9843,3 @@ bool LibraryCallKit::inline_fp16_operations(vmIntrinsics::ID id, int num_args) {
   set_result(box_fp16_value(float16_box_type, field, result));
   return true;
 }
-

@@ -780,6 +780,7 @@ class SerializeClosure;
   template(isSubstitutable_name,                            "isSubstitutable")                                    \
   template(valueObjectHashCode_name,                        "valueObjectHashCode")                                \
   template(jdk_internal_value_ValueClass,                   "jdk/internal/value/ValueClass")                      \
+  template(jdk_internal_value_ValueArrayOps,               "jdk/internal/value/ValueArrayOps")                   \
                                                                                                                   \
   /* jcmd Thread.dump_to_file */                                                                                  \
   template(jdk_internal_vm_ThreadDumper,           "jdk/internal/vm/ThreadDumper")                                \
