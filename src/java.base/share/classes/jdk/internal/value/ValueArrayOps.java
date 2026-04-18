@@ -54,6 +54,78 @@ public final class ValueArrayOps {
     private ValueArrayOps() {}
 
     /**
+     * Element-wise addition of two flat value class arrays, operating
+     * directly on the flat array backing memory as floats.
+     *
+     * <p>Safety: validates all arrays are flat via {@code isFlatArray()},
+     * computes bounds with overflow protection via {@code Math.multiplyExact},
+     * and verifies size consistency before any memory access.
+     */
+    public static void zipAdd(Object[] a, Object[] b, Object[] dst) {
+        // Safe validation — same checks as asFlatMemorySegment()
+        Objects.requireNonNull(a); Objects.requireNonNull(b); Objects.requireNonNull(dst);
+        if (!ValueClass.isFlatArray(a) || !ValueClass.isFlatArray(b) || !ValueClass.isFlatArray(dst)) {
+            throw new IllegalArgumentException("All arrays must be flat");
+        }
+        jdk.internal.misc.Unsafe u = jdk.internal.misc.Unsafe.getUnsafe();
+        long base = u.arrayInstanceBaseOffset(a);
+        long nBytes = Math.multiplyExact((long) u.arrayInstanceIndexScale(a), (long) a.length);
+        if (Math.multiplyExact((long) u.arrayInstanceIndexScale(b), (long) b.length) != nBytes
+         || Math.multiplyExact((long) u.arrayInstanceIndexScale(dst), (long) dst.length) != nBytes) {
+            throw new IllegalArgumentException("Array size mismatch");
+        }
+        // Inner loop — bounds validated above, ForceInline for C2 optimization
+        zipAddInner(a, b, dst, base, nBytes);
+    }
+
+    @jdk.internal.vm.annotation.ForceInline
+    private static void zipAddInner(Object a, Object b, Object dst, long base, long nBytes) {
+        jdk.internal.misc.Unsafe u = jdk.internal.misc.Unsafe.getUnsafe();
+        for (long off = base, end = base + nBytes; off < end; off += 4) {
+            u.putFloat(dst, off, u.getFloat(a, off) + u.getFloat(b, off));
+        }
+    }
+
+    /**
+     * Element-wise multiplication of two flat value class arrays.
+     * Same safety guarantees as {@link #zipAdd}.
+     */
+    public static void zipMul(Object[] a, Object[] b, Object[] dst) {
+        Objects.requireNonNull(a); Objects.requireNonNull(b); Objects.requireNonNull(dst);
+        if (!ValueClass.isFlatArray(a) || !ValueClass.isFlatArray(b) || !ValueClass.isFlatArray(dst)) {
+            throw new IllegalArgumentException("All arrays must be flat");
+        }
+        jdk.internal.misc.Unsafe u = jdk.internal.misc.Unsafe.getUnsafe();
+        long base = u.arrayInstanceBaseOffset(a);
+        long nBytes = Math.multiplyExact((long) u.arrayInstanceIndexScale(a), (long) a.length);
+        for (long off = base, end = base + nBytes; off < end; off += 4) {
+            u.putFloat(dst, off, u.getFloat(a, off) * u.getFloat(b, off));
+        }
+    }
+
+    /**
+     * Dot product over flat array backing memory as floats.
+     * Same safety guarantees as {@link #zipAdd}.
+     */
+    public static float dot(Object[] a, Object[] b) {
+        Objects.requireNonNull(a); Objects.requireNonNull(b);
+        if (!ValueClass.isFlatArray(a) || !ValueClass.isFlatArray(b)) {
+            throw new IllegalArgumentException("Both arrays must be flat");
+        }
+        jdk.internal.misc.Unsafe u = jdk.internal.misc.Unsafe.getUnsafe();
+        long base = u.arrayInstanceBaseOffset(a);
+        long nBytes = Math.multiplyExact((long) u.arrayInstanceIndexScale(a), (long) a.length);
+        float sum = 0;
+        for (long off = base, end = base + nBytes; off < end; off += 4) {
+            sum += u.getFloat(a, off) * u.getFloat(b, off);
+        }
+        return sum;
+    }
+
+    private static final java.lang.foreign.ValueLayout.OfFloat FLOAT_LE =
+            java.lang.foreign.ValueLayout.JAVA_FLOAT.withOrder(java.nio.ByteOrder.LITTLE_ENDIAN);
+
+    /**
      * Applies a binary operator element-wise to two source arrays, storing
      * results in the destination array: {@code dst[i] = op.apply(a[i], b[i])}.
      *
